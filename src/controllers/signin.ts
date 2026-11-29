@@ -1,8 +1,10 @@
 import { signinSchema } from './../schemas/signin';
-import { getUserByEmail, getUserByUsername } from '@auth/services/auth.service';
+
+import { AuthModel } from '@auth/models/auth.schema';
+import { signToken } from '@auth/services/auth.service';
 import { Request, Response } from 'express';
 import { isEmail } from 'validator';
-import { BadRequestError, IAuthDocument } from '@SiarhKul/jobber-shared';
+import { BadRequestError, firstLetterUppercase, lowerCase } from '@SiarhKul/jobber-shared';
 import { StatusCodes } from 'http-status-codes';
 
 export async function read(req: Request, res: Response): Promise<void> {
@@ -12,35 +14,31 @@ export async function read(req: Request, res: Response): Promise<void> {
   }
 
   const { username, password } = req.body;
-  const isValidEmail = isEmail(username);
-  let existingUser: IAuthDocument;
 
-  if (isValidEmail) {
-    existingUser = await getUserByEmail(username);
-  } else {
-    existingUser = await getUserByUsername(username);
-  }
+  const existingUser = await AuthModel.findOne({
+    where: isEmail(username)
+      ? { email: lowerCase(username) }
+      : { username: firstLetterUppercase(username) }
+  });
 
   if (!existingUser) {
     throw new BadRequestError('Invalid credentials', 'Signin read() method error');
   }
 
-  const passwordsMatch = await existingUser.comparePassword(password);
-  if (!passwordsMatch) {
+  const { id, username: userName, email, password: hashedPassword } = existingUser.dataValues;
+
+  if (id == null || !(await existingUser.comparePassword(password, hashedPassword))) {
     throw new BadRequestError('Invalid credentials', 'Signin read() method error');
   }
 
-  const userJWT = existingUser.createJWT();
-  const { _id, username: userName, email, isSeller, role } = existingUser;
+  const userJWT = signToken(id, email, userName);
 
   res.status(StatusCodes.OK).json({
     message: 'User login successful',
     user: {
-      id: _id,
+      id,
       username: userName,
-      email,
-      isSeller,
-      role
+      email
     },
     token: userJWT
   });
