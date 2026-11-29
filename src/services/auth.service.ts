@@ -4,17 +4,17 @@ import { authChannel } from '@auth/server';
 import { omit } from 'lodash';
 import { Op } from 'sequelize';
 
-const log: Logger = winstonLogger(`${config.ELASTIC_SEARCH_URL}`, 'authServer', 'debug');
-
 import {
   firstLetterUppercase,
   lowerCase,
+  winstonLogger,
   type IAuthBuyerMessageDetails
 } from '@SiarhKul/jobber-shared';
 import { sign } from 'jsonwebtoken';
 import { config } from '@auth/configuration';
-import { Logger } from 'winston';
-import { winstonLogger } from '@SiarhKul/jobber-shared';
+import type { Logger } from 'winston';
+
+const log: Logger = winstonLogger(`${config.ELASTIC_SEARCH_URL}`, 'authServer', 'debug');
 
 export async function createdAndPublishAuthUser(
   data: AuthUserAttributes

@@ -3,14 +3,14 @@ import {
   getAuthUserByVerificationToken,
   updateVerifyEmailField
 } from '@auth/services/auth.service';
-import { BadRequestError, IAuthDocument } from '@SiarhKul/jobber-shared';
+import { BadRequestError } from '@SiarhKul/jobber-shared';
 import { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 
 export async function update(req: Request, res: Response): Promise<void> {
   const { token } = req.body;
 
-  const checkIfUserExist: IAuthDocument = await getAuthUserByVerificationToken(token);
+  const checkIfUserExist = await getAuthUserByVerificationToken(token);
 
   if (!checkIfUserExist) {
     throw new BadRequestError(
