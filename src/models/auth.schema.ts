@@ -11,11 +11,15 @@ type RequiredAuthUserFields =
   | 'profilePublicId'
   | 'email'
   | 'country'
-  | 'profilePicture'
-  | 'emailVerificationToken';
+  | 'profilePicture';
 
-export type AuthUserAttributes = Omit<IAuthDocument, 'comparePassword' | 'hashPassword'> &
-  Required<Pick<IAuthDocument, RequiredAuthUserFields>>;
+export type AuthUserAttributes = Omit<
+  IAuthDocument,
+  'comparePassword' | 'hashPassword' | 'emailVerificationToken'
+> &
+  Required<Pick<IAuthDocument, RequiredAuthUserFields>> & {
+    emailVerificationToken: string | null;
+  };
 
 interface AuthModelInstance extends Model<AuthUserAttributes, AuthUserAttributes> {
   comparePassword(password: string, hashedPassword: string): Promise<boolean>;
@@ -51,7 +55,7 @@ const AuthModel = sequelize.define<AuthModelInstance>(
     },
     emailVerificationToken: {
       type: DataTypes.STRING,
-      allowNull: false
+      allowNull: true
     },
     emailVerified: {
       type: DataTypes.BOOLEAN,
@@ -96,6 +100,18 @@ Object.assign(AuthModel.prototype, {
   }
 } satisfies Pick<AuthModelInstance, 'comparePassword' | 'hashPassword'>);
 
-AuthModel.sync({});
+export async function initializeAuthModel(): Promise<void> {
+  await AuthModel.sync();
+  const queryInterface = sequelize.getQueryInterface();
+  const table = AuthModel.getTableName();
+  const columns = await queryInterface.describeTable(table);
+
+  if (!columns.emailVerificationToken.allowNull) {
+    await queryInterface.changeColumn(table, 'emailVerificationToken', {
+      type: DataTypes.STRING,
+      allowNull: true
+    });
+  }
+}
 
 export { AuthModel };

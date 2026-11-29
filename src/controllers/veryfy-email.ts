@@ -9,19 +9,19 @@ import { StatusCodes } from 'http-status-codes';
 
 export async function update(req: Request, res: Response): Promise<void> {
   const { token } = req.body;
+  const user =
+    typeof token === 'string' && token.length > 0
+      ? await getAuthUserByVerificationToken(token)
+      : null;
 
-  const checkIfUserExist = await getAuthUserByVerificationToken(token);
-
-  if (!checkIfUserExist) {
+  if (!user?.id || !(await updateVerifyEmailField(user.id, token))) {
     throw new BadRequestError(
       'Verification token is either invalid or is already used.',
       'VerifyEmail update() method'
     );
   }
 
-  await updateVerifyEmailField(checkIfUserExist.id!, 1, '');
-
-  const updatedUser = await getAuthUserById(checkIfUserExist.id!);
+  const updatedUser = await getAuthUserById(user.id);
 
   res.status(StatusCodes.OK).json({
     message: 'Email verified successfully',
