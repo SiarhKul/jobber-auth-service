@@ -178,3 +178,24 @@ export function signToken(id: number, email: string, username: string): string {
     config.JWT_TOKEN!
   );
 }
+export async function updateVerifyEmailField(
+  authId: number,
+  emailVerified: number,
+  emailVerificationToken?: string
+): Promise<void> {
+  try {
+    await AuthModel.update(
+      !emailVerificationToken
+        ? {
+            emailVerified
+          }
+        : {
+            emailVerified,
+            emailVerificationToken
+          },
+      { where: { id: authId } }
+    );
+  } catch (error) {
+    log.error(error);
+  }
+}

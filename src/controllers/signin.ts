@@ -1,8 +1,8 @@
-import { loginSchema } from '@auth/schemes/signin';
 import { getUserByEmail, getUserByUsername } from '@auth/services/auth.service';
 import { BadRequestError, IAuthDocument, StatusCodes } from '@jobber/shared';
 import { Request, Response } from 'express';
 import { isEmail } from 'validator';
+import { loginSchema } from '@auth/schemes/signin';
 
 export async function read(req: Request, res: Response): Promise<void> {
   const { error, details } = await loginSchema.validate(req.body);
