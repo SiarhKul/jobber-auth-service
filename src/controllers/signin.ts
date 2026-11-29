@@ -1,13 +1,14 @@
+import { signinSchema } from './../schemas/signin';
 import { getUserByEmail, getUserByUsername } from '@auth/services/auth.service';
-import { BadRequestError, IAuthDocument, StatusCodes } from '@jobber/shared';
 import { Request, Response } from 'express';
 import { isEmail } from 'validator';
-import { loginSchema } from '@auth/schemes/signin';
+import { BadRequestError, IAuthDocument } from '@SiarhKul/jobber-shared';
+import { StatusCodes } from 'http-status-codes';
 
 export async function read(req: Request, res: Response): Promise<void> {
-  const { error, details } = await loginSchema.validate(req.body);
+  const { error } = await signinSchema.validate(req.body);
   if (error?.details) {
-    throw new BadRequestError(details[0].message, 'Signin read() method error');
+    throw new BadRequestError(error.details[0].message, 'Signin read() method error');
   }
 
   const { username, password } = req.body;
