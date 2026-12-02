@@ -1,9 +1,10 @@
 import crypto from 'crypto';
 
-import { emailSchema, passwordSchema } from '@auth/schemas/password';
+import { changePasswordSchema, emailSchema, passwordSchema } from '@auth/schemas/password';
 import {
   getAuthUserByPasswordToken,
   getUserByEmail,
+  getUserByUsername,
   updatePassword,
   updatePasswordToken
 } from '@auth/services/auth.service';
@@ -89,6 +90,37 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
     'auth-email',
     JSON.stringify(messageDetails),
     'Reset password success message sent to notification service.'
+  );
+
+  res.status(StatusCodes.OK).json({ message: 'Password successfully updated.' });
+}
+
+export async function changePassword(req: Request, res: Response): Promise<void> {
+  const { error } = await Promise.resolve(changePasswordSchema.validate(req.body));
+  if (error?.details) {
+    throw new BadRequestError(error.details[0].message, 'Password changePassword() method error');
+  }
+
+  const { currentPassword, newPassword } = req.body;
+  const existingUser: IAuthDocument = await getUserByUsername(`${req.currentUser?.username}`);
+  if (!existingUser || !(await AuthModel.prototype.comparePassword(currentPassword, existingUser.password!))) {
+    throw new BadRequestError('Invalid password', 'Password changePassword() method error');
+  }
+
+  const hashedPassword: string = await AuthModel.prototype.hashPassword(newPassword);
+  await updatePassword(existingUser.id, hashedPassword);
+
+  const messageDetails: IEmailMessageDetails = {
+    username: existingUser.username,
+    template: 'resetPasswordSuccess'
+  };
+
+  await publishDirectMessage(
+    authChannel,
+    'jobber-email-notification',
+    'auth-email',
+    JSON.stringify(messageDetails),
+    'Password change success message sent to notification service.'
   );
 
   res.status(StatusCodes.OK).json({ message: 'Password successfully updated.' });
