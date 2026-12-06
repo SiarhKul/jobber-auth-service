@@ -4,7 +4,11 @@ import { authChannel } from '@auth/server';
 import { omit } from 'lodash';
 import { Op } from 'sequelize';
 
-import { firstLetterUppercase, lowerCase, type IAuthBuyerMessageDetails } from '@SiarhKul/jobber-shared';
+import {
+  firstLetterUppercase,
+  lowerCase,
+  type IAuthBuyerMessageDetails
+} from '@SiarhKul/jobber-shared';
 import { sign } from 'jsonwebtoken';
 import { config } from '@auth/configuration';
 
@@ -105,20 +109,10 @@ export async function getAuthUserByVerificationToken(
   return user.dataValues;
 }
 
-export async function getAuthUserByPasswordToken(
-  token: string
-): Promise<AuthUserAttributes | null> {
-  const user = await AuthModel.findOne({
-    where: {
-      [Op.and]: [{ passwordResetToken: token }, { passwordResetExpires: { [Op.gt]: new Date() } }]
-    }
+export function getAuthUserByPasswordToken(token: string) {
+  return AuthModel.findOne({
+    where: { passwordResetToken: token, passwordResetExpires: { [Op.gt]: new Date() } }
   });
-
-  if (!user) {
-    return null;
-  }
-
-  return user.dataValues;
 }
 
 export async function updateVerificationField(
@@ -153,15 +147,24 @@ export async function updatePasswordToken(
   );
 }
 
-export async function updatePassword(authId: number, password: string): Promise<void> {
-  await AuthModel.update(
+export async function updatePassword(
+  authId: number,
+  password: string,
+  match: { resetToken: string } | { currentHash: string }
+): Promise<boolean> {
+  const condition =
+    'resetToken' in match
+      ? { passwordResetToken: match.resetToken, passwordResetExpires: { [Op.gt]: new Date() } }
+      : { password: match.currentHash };
+  const [updatedRows] = await AuthModel.update(
     {
       password,
-      passwordResetToken: '',
+      passwordResetToken: null,
       passwordResetExpires: new Date()
     },
-    { where: { id: authId } }
+    { where: { id: authId, ...condition } }
   );
+  return updatedRows === 1;
 }
 
 export function signToken(id: number, email: string, username: string): string {
@@ -174,10 +177,7 @@ export function signToken(id: number, email: string, username: string): string {
     config.JWT_TOKEN!
   );
 }
-export async function updateVerifyEmailField(
-  authId: number,
-  token: string
-): Promise<boolean> {
+export async function updateVerifyEmailField(authId: number, token: string): Promise<boolean> {
   const [updatedRows] = await AuthModel.update(
     { emailVerified: 1, emailVerificationToken: null },
     { where: { id: authId, emailVerificationToken: token } }

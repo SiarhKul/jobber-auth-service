@@ -4,12 +4,11 @@ import { changePasswordSchema, emailSchema, passwordSchema } from '@auth/schemas
 import {
   getAuthUserByPasswordToken,
   getUserByEmail,
-  getUserByUsername,
   updatePassword,
   updatePasswordToken
 } from '@auth/services/auth.service';
 import { publishDirectMessage } from '@auth/queues/auth.producer';
-import { BadRequestError, IAuthDocument, IEmailMessageDetails } from '@SiarhKul/jobber-shared';
+import { BadRequestError, IEmailMessageDetails, NotAuthorizedError } from '@SiarhKul/jobber-shared';
 import { Request, Response } from 'express';
 import { authChannel } from '@auth/server';
 import { StatusCodes } from 'http-status-codes';
@@ -25,9 +24,9 @@ export async function createForgotpassword(req: Request, res: Response): Promise
 
   const { email } = req.body;
 
-  const existingUser: IAuthDocument = await getUserByEmail(email);
+  const existingUser = await getUserByEmail(email);
 
-  if (!existingUser) {
+  if (existingUser?.id == null) {
     throw new BadRequestError('Invalid credentials', 'Password create() method error');
   }
 
@@ -70,17 +69,20 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
     throw new BadRequestError('Passwords do not match', 'Password resetPassword() method error');
   }
 
-  const existingUser: IAuthDocument = await getAuthUserByPasswordToken(token);
-  if (!existingUser) {
+  const existingUser = await getAuthUserByPasswordToken(token);
+  const id = existingUser?.getDataValue('id');
+  if (!existingUser || id == null) {
     throw new BadRequestError('Reset token has expired', 'Password resetPassword() method error');
   }
 
-  const hashedPassword: string = await AuthModel.prototype.hashPassword(password);
-
-  await updatePassword(existingUser.id, hashedPassword);
+  const hashedPassword = await existingUser.hashPassword(password);
+  if (!(await updatePassword(id, hashedPassword, { resetToken: token }))) {
+    throw new BadRequestError('Reset token has expired', 'Password resetPassword() method error');
+  }
 
   const messageDetails: IEmailMessageDetails = {
-    username: existingUser.username,
+    receiverEmail: existingUser.getDataValue('email'),
+    username: existingUser.getDataValue('username'),
     template: 'resetPasswordSuccess'
   };
 
@@ -96,22 +98,35 @@ export async function resetPassword(req: Request, res: Response): Promise<void> 
 }
 
 export async function changePassword(req: Request, res: Response): Promise<void> {
+  const id = req.currentUser?.id;
+  if (id == null) {
+    throw new NotAuthorizedError('Authentication is required', 'Password changePassword() method');
+  }
+
   const { error } = await Promise.resolve(changePasswordSchema.validate(req.body));
   if (error?.details) {
     throw new BadRequestError(error.details[0].message, 'Password changePassword() method error');
   }
 
   const { currentPassword, newPassword } = req.body;
-  const existingUser: IAuthDocument = await getUserByUsername(`${req.currentUser?.username}`);
-  if (!existingUser || !(await AuthModel.prototype.comparePassword(currentPassword, existingUser.password!))) {
+  const existingUser = await AuthModel.findByPk(id);
+  if (!existingUser) {
     throw new BadRequestError('Invalid password', 'Password changePassword() method error');
   }
 
-  const hashedPassword: string = await AuthModel.prototype.hashPassword(newPassword);
-  await updatePassword(existingUser.id, hashedPassword);
+  const password = existingUser.getDataValue('password');
+  if (!(await existingUser.comparePassword(currentPassword, password))) {
+    throw new BadRequestError('Invalid password', 'Password changePassword() method error');
+  }
+
+  const hashedPassword = await existingUser.hashPassword(newPassword);
+  if (!(await updatePassword(id, hashedPassword, { currentHash: password }))) {
+    throw new BadRequestError('Invalid password', 'Password changePassword() method error');
+  }
 
   const messageDetails: IEmailMessageDetails = {
-    username: existingUser.username,
+    receiverEmail: existingUser.getDataValue('email'),
+    username: existingUser.getDataValue('username'),
     template: 'resetPasswordSuccess'
   };
 

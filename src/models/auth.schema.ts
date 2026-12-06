@@ -6,19 +6,15 @@ import { compare, hash } from 'bcryptjs';
 const SALT_ROUND = 10;
 
 type RequiredAuthUserFields =
-  | 'username'
-  | 'password'
-  | 'profilePublicId'
-  | 'email'
-  | 'country'
-  | 'profilePicture';
+  'username' | 'password' | 'profilePublicId' | 'email' | 'country' | 'profilePicture';
 
 export type AuthUserAttributes = Omit<
   IAuthDocument,
-  'comparePassword' | 'hashPassword' | 'emailVerificationToken'
+  'comparePassword' | 'hashPassword' | 'emailVerificationToken' | 'passwordResetToken'
 > &
   Required<Pick<IAuthDocument, RequiredAuthUserFields>> & {
     emailVerificationToken: string | null;
+    passwordResetToken?: string | null;
   };
 
 interface AuthModelInstance extends Model<AuthUserAttributes, AuthUserAttributes> {
