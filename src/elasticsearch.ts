@@ -1,5 +1,5 @@
 import { Client } from '@elastic/elasticsearch';
-import { ClusterHealthHealthResponseBody } from '@elastic/elasticsearch/lib/api/types';
+import { ClusterHealthHealthResponseBody, GetResponse } from '@elastic/elasticsearch/lib/api/types';
 import { winstonLogger } from '@SiarhKul/jobber-shared';
 import { Logger } from 'winston';
 import { config } from './configuration';
@@ -51,5 +51,18 @@ export async function createIndex(indexName: string): Promise<void> {
   } catch (error) {
     log.error(`An error occurred while creating the index ${indexName}`);
     log.log('error', 'AuthService createIndex() method error:', error);
+  }
+}
+
+export async function getDocumentById(index: string, gigId: string) {
+  try {
+    const result: GetResponse = await elasticSearchClient.get({
+      index,
+      id: gigId
+    });
+    return result._source;
+  } catch (error) {
+    log.log('error', 'AuthService elasticsearch getDocumentById() method error:', error);
+    return {};
   }
 }
