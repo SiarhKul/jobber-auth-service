@@ -7,7 +7,7 @@ import cors from 'cors';
 import { Logger } from 'winston';
 import compression from 'compression';
 import { config } from './configuration';
-import { checkConnection } from './elasticsearch';
+import { checkConnection, createIndex } from './elasticsearch';
 import http from 'http';
 import { appRoutes } from './routes';
 import { createConnection } from './queues/connection';
@@ -63,6 +63,8 @@ function routesMiddleware(app: Application): void {
 
 function startElasticSearch(): void {
   checkConnection();
+  createIndex('gigs'); //why is it here?
+
   log.info('Gateway server initialized Elasticsearch integration');
 }
 
