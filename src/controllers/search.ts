@@ -13,7 +13,7 @@ export async function gigs(req: Request, res: Response): Promise<void> {
   const gigs: ISearchResult = await gigsSearch(
     `${req.query.query}`,
     paginate,
-    `${req.query.delivery_time}`,
+    typeof req.query.delivery_time === 'string' ? req.query.delivery_time : undefined,
     parseInt(`${req.query.minPrice}`),
     parseInt(`${req.query.maxPrice}`)
   );
@@ -34,6 +34,7 @@ export async function gigs(req: Request, res: Response): Promise<void> {
 }
 export async function singleGigById(req: Request, res: Response) {
   const gig = await gigById('gigs', req.params.gigId);
+
   res.status(StatusCodes.OK).json({
     message: 'Single gig result',
     gig
