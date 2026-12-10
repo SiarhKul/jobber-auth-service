@@ -64,7 +64,7 @@ export async function gigsSearch(
     });
   }
 
-  const result = await elasticSearchClient.search({
+  const query = {
     index: 'gigs',
     size,
     query: {
@@ -74,7 +74,9 @@ export async function gigsSearch(
     },
     sort: [{ sortId: type === 'forward' ? 'asc' : 'desc' }],
     ...(from !== '0' ? { search_after: [from] } : {})
-  });
+  };
+  console.log('----2', query);
+  const result = await elasticSearchClient.search(query);
 
   const total = result.hits.total as IHitsTotal;
 
