@@ -98,6 +98,7 @@ Object.assign(AuthModel.prototype, {
 
 export async function initializeAuthModel(): Promise<void> {
   await AuthModel.sync();
+
   const queryInterface = sequelize.getQueryInterface();
   const table = AuthModel.getTableName();
   const columns = await queryInterface.describeTable(table);
